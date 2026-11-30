@@ -53,6 +53,7 @@ nvimulator.keys.command.next-buffer=C+W W
 nvimulator.keys.command.unsplit=C+W O
 
 nvimulator.keys.command.collapse-fold=Z F
+nvimulator.keys.command.collapse-fold.2=Z C
 nvimulator.keys.command.collapse-all-folds=Z M
 nvimulator.keys.command.expand-fold=Z O
 nvimulator.keys.command.expand-all-folds=Z R

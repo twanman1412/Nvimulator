@@ -188,6 +188,14 @@ public class Smoke {
         {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5Gddggjzf", "a\n|b\n  c\n\ne [hidden 2]"},
         {"a\n|b\n  c\n\ne", "<fold1>zo3Gyyjpggjzf", "a\n|b\n  c\n\n  c\ne [hidden 2 3 4]"},
         {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5GddukkggjzfV<Esc>", "a\n|b\n  c\n\n  d\ne [hidden 2 3 4]"},
+        // zc closes the fold the caret is on or in, and leaves the caret on its first line
+        {"a\n|b\n  c\n  d\ne", "<fold1>zozc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojjzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n    d\n  e\nf", "<fold1>zrjjzc", "a\nb\n|  c\n    d\n  e\nf [hidden 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzczo", "a\n|b\n  c\n  d\ne"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzcj", "a\nb\n  c\n  d\n|e [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzcdd", "a\n|e"},
     };
 
     public static void start() {
