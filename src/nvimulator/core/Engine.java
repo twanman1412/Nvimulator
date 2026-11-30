@@ -112,6 +112,8 @@ public final class Engine {
             Map.entry("<Home>", "0"), Map.entry("<End>", "$"),
             Map.entry("<CR>", "+"), Map.entry("<C-m>", "+"));
 
+    private static final int MAX_FOLD_DEPTH = 1000;
+
     private final Editor ed;
     private final List<String> pending = new ArrayList<>();
     private final Map<String, MotionSpec> motions = new HashMap<>();
@@ -155,6 +157,7 @@ public final class Engine {
         registerEditCommands();
         registerVisualCommands();
         registerScrolling();
+        registerFolds();
         registerInsertCommands();
         registerStarSearch();
     }
@@ -262,7 +265,9 @@ public final class Engine {
         int len = ed.length();
         int a = Math.min(Math.min(lastVisual.anchor, lastVisual.caret), len);
         int b = Math.min(Math.max(lastVisual.anchor, lastVisual.caret), len);
-        return new int[] {ed.lineOfOffset(a), ed.lineOfOffset(b)};
+        int first = ed.lineOfOffset(a), last = ed.lineOfOffset(b);
+        if (lastVisual.mode != Mode.VISUAL_LINE) return new int[] {first, last};
+        return new int[] {ed.foldStart(first), Motions.foldEnd(ed, last)};
     }
 
     // ------------------------------------------------------------------ parsing
@@ -301,15 +306,10 @@ public final class Engine {
             return n;
         }
 
-        /** Reads a key, joining g/z prefixes; null when more tokens are needed. */
+        /** Reads a key, joining g, z, [ and ] prefixes; null when more tokens are needed. */
         String key() {
-            return key(true);
-        }
-
-        /** @param allowZ false while an operator is pending: {@code z} is not a motion prefix there */
-        String key(boolean allowZ) {
             String tok = next();
-            if (tok.equals("g") || (allowZ && tok.equals("z"))) {
+            if (tok.equals("g") || tok.equals("z") || tok.equals("[") || tok.equals("]")) {
                 if (end()) return null;
                 return tok + next();
             }
@@ -399,7 +399,7 @@ public final class Engine {
             if (!textObjects.containsKey(obj)) return Parse.CANCEL_BEEP;
             return Parse.of(new Command(count1, count2, opKey, false, null, obj, null, '\0'));
         }
-        String key = t.key(false);
+        String key = t.key();
         if (key == null) return Parse.PENDING;
         if (key.equals(opKey) || (opKey.length() == 2 && key.equals(opKey.substring(1)))) {
             return Parse.of(new Command(count1, count2, opKey, true, null, null, null, '\0'));
@@ -505,8 +505,8 @@ public final class Engine {
         int caret = ed.caret();
         if (c.doubled) {
             int first = ed.lineOfOffset(caret);
-            long last = Math.max(first, Math.min((long) first + c.count() - 1, Motions.lastLine(ed)));
-            return new Range(ed.lineStart(first), ed.lineStart((int) last), MotionType.LINEWISE);
+            int last = Motions.stepLines(ed, first, c.count() - 1, Motions.lastLine(ed));
+            return new Range(ed.lineStart(first), ed.lineStart(last), MotionType.LINEWISE);
         }
         Ctx x = ctx(c, true);
         if (c.objectKey != null) return textObjects.get(c.objectKey).select(x);
@@ -862,7 +862,10 @@ public final class Engine {
 
     private void visualJoin(boolean spaces) {
         int caret = ed.caret();
-        int first = ed.lineOfOffset(Math.min(anchor, caret)), last = ed.lineOfOffset(Math.max(anchor, caret));
+        int lineA = ed.lineOfOffset(Math.min(anchor, caret)), lineB = ed.lineOfOffset(Math.max(anchor, caret));
+        boolean linewise = ed.mode() == Mode.VISUAL_LINE;
+        int first = linewise ? ed.foldStart(lineA) : lineA;
+        int last = linewise ? Motions.foldEnd(ed, lineB) : lineB;
         lastVisual = new Visual(anchor, caret, ed.mode());
         ed.setMode(Mode.NORMAL);
         anchor = -1;
@@ -940,11 +943,11 @@ public final class Engine {
     private void zCommand(String key, char where, boolean toFirstNonBlank) {
         commands.put(key, new CommandSpec(false, c -> {
             if (c.hasCount()) {
-                int line = Math.min(c.count(), ed.lineCount()) - 1;
+                int line = ed.foldStart(Math.min(c.count(), ed.lineCount()) - 1);
                 ed.setCaret(Motions.atColumn(ed, line, desiredCol));
             }
             int line = caretLine();
-            ed.setFirstVisibleLine(Scrolling.position(ed.visibleLineCount(), line, where));
+            ed.setFirstVisibleLine(Scrolling.position(ed, ed.visibleLineCount(), line, where));
             if (toFirstNonBlank) {
                 ed.setCaret(Motions.firstNonBlank(ed, line));
                 desiredCol = Motions.column(ed, ed.caret());
@@ -957,13 +960,13 @@ public final class Engine {
             if (c.hasCount()) scrollAmount = c.count();
             return scrollAmount > 0 ? scrollAmount : Math.max(1, ed.visibleLineCount() / 2);
         };
-        scrollCommand("<C-d>", c -> Scrolling.halfPage(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-d>", c -> Scrolling.halfPage(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), amount.apply(c), true));
-        scrollCommand("<C-u>", c -> Scrolling.halfPage(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-u>", c -> Scrolling.halfPage(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), amount.apply(c), false));
-        scrollCommand("<C-e>", c -> Scrolling.lines(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-e>", c -> Scrolling.lines(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), c.count(), true));
-        scrollCommand("<C-y>", c -> Scrolling.lines(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-y>", c -> Scrolling.lines(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), c.count(), false));
         zCommand("zz", 'z', false);
         zCommand("z.", 'z', true);
@@ -973,9 +976,77 @@ public final class Engine {
         zCommand("z-", 'b', true);
         for (char which : new char[] {'H', 'M', 'L'}) {
             motion(String.valueOf(which), MotionType.LINEWISE, c -> Motions.firstNonBlank(c.ed,
-                    Scrolling.screenLine(c.ed.lineCount(), c.ed.visibleLineCount(), c.ed.firstVisibleLine(),
+                    Scrolling.screenLine(c.ed, c.ed.visibleLineCount(), c.ed.firstVisibleLine(),
                             c.count, which)));
         }
+    }
+
+    // ------------------------------------------------------------------ folds
+
+    /** Runs {@code f} on the caret line count times, or in visual mode on the selected lines. */
+    private void foldCommand(String key, java.util.function.IntPredicate f) {
+        commands.put(key, new CommandSpec(false, c -> {
+            boolean ok = false;
+            for (int i = 0; i < Math.min(c.count(), MAX_FOLD_DEPTH); i++) ok |= f.test(caretLine());
+            if (!ok) ed.beep();
+        }));
+        visualCommands.put(key, new CommandSpec(false, c -> {
+            int caret = ed.caret();
+            int line = ed.foldStart(ed.lineOfOffset(Math.min(anchor, caret)));
+            int last = ed.lineOfOffset(Math.max(anchor, caret));
+            lastVisual = new Visual(anchor, caret, ed.mode());
+            ed.setMode(Mode.NORMAL);
+            anchor = -1;
+            ed.setCaret(Math.min(Motions.lastChar(ed, line), ed.lineStart(line) + Motions.column(ed, caret)));
+            boolean ok = false;
+            while (line >= 0 && line <= last) {
+                int next = ed.nextVisibleLine(line); // before opening, so nested folds are left alone
+                ok |= f.test(line);
+                // after closing, go on below the closed fold
+                line = next < 0 || ed.lineVisible(next) ? next : ed.nextVisibleLine(ed.foldStart(next));
+            }
+            if (!ok) ed.beep();
+        }));
+    }
+
+    private void allFoldsCommand(String key, Runnable f, boolean counted) {
+        CommandSpec spec = new CommandSpec(false, c -> {
+            for (int i = 0; i < (counted ? Math.min(c.count(), MAX_FOLD_DEPTH) : 1); i++) f.run();
+        });
+        commands.put(key, spec);
+        visualCommands.put(key, new CommandSpec(false, c -> {
+            spec.run.accept(c);
+            updateSelection();
+        }));
+    }
+
+    private void foldMotion(String key, MotionType type, java.util.function.IntUnaryOperator f) {
+        motions.put(key, new MotionSpec(c -> {
+            int line = Motions.lineOf(c.ed, c.caret), from = line;
+            for (int i = 0; i < c.count; i++) {
+                int to = f.applyAsInt(line);
+                if (to < 0) break;
+                line = to;
+            }
+            return line == from ? -1 : Motions.atColumn(c.ed, line, c.desiredCol);
+        }, type, true, false, null));
+    }
+
+    private void registerFolds() {
+        foldCommand("zo", line -> Folds.open(ed, line));
+        foldCommand("zO", line -> Folds.openFully(ed, line));
+        foldCommand("zc", line -> Folds.close(ed, line));
+        foldCommand("zC", line -> Folds.closeFully(ed, line));
+        foldCommand("za", line -> ed.foldEnd(line) > line ? Folds.open(ed, line) : Folds.close(ed, line));
+        foldCommand("zA", line -> ed.foldEnd(line) > line ? Folds.openFully(ed, line) : Folds.closeFully(ed, line));
+        allFoldsCommand("zM", ed::closeAllFolds, false);
+        allFoldsCommand("zR", ed::openAllFolds, false);
+        allFoldsCommand("zm", () -> Folds.closeLevel(ed), true);
+        allFoldsCommand("zr", () -> Folds.openLevel(ed), true);
+        foldMotion("zj", MotionType.LINEWISE, line -> Folds.next(ed, line));
+        foldMotion("zk", MotionType.LINEWISE, line -> Folds.previous(ed, line));
+        foldMotion("[z", MotionType.EXCLUSIVE, line -> Folds.start(ed, line));
+        foldMotion("]z", MotionType.EXCLUSIVE, line -> Folds.endOfOpen(ed, line));
     }
 
     // ------------------------------------------------------------------ insert commands and .
@@ -984,6 +1055,17 @@ public final class Engine {
     private void enterInsert(int caret) {
         ed.setMode(Mode.INSERT);
         ed.setCaret(caret);
+    }
+
+    private void openAbove(int line, String indent) {
+        int s = ed.lineStart(line);
+        ed.beginEdit();
+        try {
+            ed.replace(s, s, indent + "\n");
+        } finally {
+            ed.endEdit();
+        }
+        enterInsert(s + indent.length());
     }
 
     private void registerInsertCommands() {
@@ -1002,7 +1084,13 @@ public final class Engine {
         commands.put("o", new CommandSpec(false, c -> {
             int line = caretLine();
             String indent = Operators.leadingWhitespace(ed, line);
-            int e = ed.lineEnd(line);
+            int last = Motions.foldEnd(ed, line);
+            if (last > line && last + 1 < ed.lineCount()) {
+                // below a closed fold: open the line above the next one, so the fold stays closed
+                openAbove(last + 1, indent);
+                return;
+            }
+            int e = ed.lineEnd(last);
             ed.beginEdit();
             try {
                 ed.replace(e, e, "\n" + indent);
@@ -1013,15 +1101,7 @@ public final class Engine {
         }));
         commands.put("O", new CommandSpec(false, c -> {
             int line = caretLine();
-            String indent = Operators.leadingWhitespace(ed, line);
-            int s = ed.lineStart(line);
-            ed.beginEdit();
-            try {
-                ed.replace(s, s, indent + "\n");
-            } finally {
-                ed.endEdit();
-            }
-            enterInsert(s + indent.length());
+            openAbove(line, Operators.leadingWhitespace(ed, line));
         }));
         commands.put(".", new CommandSpec(false, c -> {
             if (lastChange == null) {

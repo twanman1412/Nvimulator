@@ -19,6 +19,7 @@ public class TestRunner {
         nvimulator.core.TransformTest.class,
         nvimulator.core.VisualTest.class,
         nvimulator.core.ScrollTest.class,
+        nvimulator.core.FoldTest.class,
         nvimulator.core.RepeatTest.class,
         nvimulator.core.StarSearchTest.class,
         nvimulator.core.InsertEditsTest.class,

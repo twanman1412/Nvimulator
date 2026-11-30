@@ -3,6 +3,7 @@ package nvimulator;
 import org.gjt.sp.jedit.Registers;
 import org.gjt.sp.jedit.View;
 import org.gjt.sp.jedit.buffer.JEditBuffer;
+import org.gjt.sp.jedit.textarea.DisplayManager;
 import org.gjt.sp.jedit.textarea.JEditTextArea;
 import org.gjt.sp.jedit.textarea.Selection;
 
@@ -41,6 +42,60 @@ public class JEditEditor implements Editor {
     /** jEdit's line end is one past the newline (length+1 on the last line). */
     @Override public int lineEnd(int line) { return buf().getLineEndOffset(line) - 1; }
 
+    // ---- closed folds
+
+    private DisplayManager display() {
+        return ta().getDisplayManager();
+    }
+
+    @Override public int nextVisibleLine(int line) { return display().getNextVisibleLine(line); }
+    @Override public int prevVisibleLine(int line) { return display().getPrevVisibleLine(line); }
+
+    @Override public boolean lineVisible(int line) { return display().isLineVisible(line); }
+    @Override public int foldLevel(int line) { return buf().getFoldLevel(line); }
+
+    @Override public void closeFold(int header) {
+        // jEdit takes a closed header to mean the line above it, another fold
+        if (lineVisible(header + 1)) display().collapseFold(header);
+    }
+
+    @Override public void openFold(int header, boolean fully) { display().expandFold(header, fully); }
+
+    @Override public void closeAllFolds() {
+        display().expandFolds(1);
+        ta().scrollToCaret(false);
+    }
+
+    @Override public void openAllFolds() {
+        display().expandAllFolds();
+        ta().scrollToCaret(false);
+    }
+
+    @Override public int foldStart(int line) {
+        if (display().isLineVisible(line)) return line;
+        int header = display().getPrevVisibleLine(line);
+        // hidden lines before the first visible one or after a narrowed region belong to no fold
+        return header < 0 || foldEnd(header) < line ? line : header;
+    }
+
+    @Override public int foldEnd(int line) {
+        DisplayManager d = display();
+        JEditBuffer b = buf();
+        int header = line;
+        if (!d.isLineVisible(line)) {
+            header = d.getPrevVisibleLine(line);
+            if (header < 0) return line;
+        }
+        int next = d.getNextVisibleLine(header);
+        if (next >= 0) return next - 1;
+        // the last visible line: what follows is its fold, or lines hidden by narrowing
+        int last = b.getLineCount() - 1;
+        if (header == last || d.isLineVisible(last)) return line;
+        int end = header, level = b.getFoldLevel(header);
+        while (end < last && b.getFoldLevel(end + 1) > level) end++;
+        return Math.max(line, end);
+    }
+
     // ---- Editor
 
     @Override public int caret() { return ta().getCaretPosition(); }
@@ -52,8 +107,17 @@ public class JEditEditor implements Editor {
         JEditTextArea ta = ta();
         int line = buf().getLineOfOffset(offset);
         int first = ta.getFirstPhysicalLine();
-        boolean visible = line >= first && line < first + visibleLineCount();
-        ta.moveCaretPosition(offset, !visible);
+        ta.moveCaretPosition(offset, !onScreen(line, first));
+    }
+
+    private boolean onScreen(int line, int first) {
+        int v = visibleLineCount();
+        if (line < first) return false;
+        if (line < first + v) return true;
+        // further down than the screen is high, but closed folds in between take one line each
+        int l = first;
+        for (int i = 1; i < v && l >= 0 && l < line; i++) l = nextVisibleLine(l);
+        return l == line;
     }
 
     @Override public Mode mode() {
@@ -91,8 +155,8 @@ public class JEditEditor implements Editor {
         int len = length();
         Selection s;
         if (visualMode == Mode.VISUAL_LINE) {
-            int start = lineStart(lineOfOffset(a));
-            int end = Math.min(lineEnd(lineOfOffset(b)) + 1, len);
+            int start = lineStart(foldStart(lineOfOffset(a)));
+            int end = Math.min(lineEnd(foldEnd(lineOfOffset(b))) + 1, len);
             s = new Selection.Range(start, end);
         } else if (visualMode == Mode.VISUAL_BLOCK) {
             // corners may be in any order: build the rectangle from its columns

@@ -146,6 +146,85 @@ public class Smoke {
         {"a|bcd", "vldu0iX<C-w><Esc>", "|abcd"},
         // Esc drops a selection made outside the engine (e.g. with the mouse)
         {"|abcd", "<select><Esc>", "|abcd"},
+        // closed folds count as one line: <fold1> closes the fold headed by line 1 (0-based)
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>j", "a\n|b\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>jj", "a\nb\n  c\n  d\n|e\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>3jk", "a\nb\n  c\n  d\n|e\nf [hidden 2 3]"},
+        {"a\nb\n  c\n  d\n|e\nf", "<fold1>k", "a\n|b\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"a\n|b\n  c\n  d", "<fold1>j", "a\n|b\n  c\n  d [hidden 2 3]"},
+        {"|a\nb\n  c\n  d", "<fold1>G", "a\n|b\n  c\n  d [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>dd", "a\n|e\nf"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>ddu", "a\nb\n  c\n  d\ne\nf"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>dj", "a\n|f"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>Vd", "a\n|e\nf"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>V<Esc>", "a\n|b\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>Vjd", "|e\nf"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>yyjP", "a\nb\n  c\n  d\nb\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>yyjp", "a\n|b\n  c\n  d\na\ne\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>yyjP", "a\na\n|b\n  c\n  d\ne\nf"}, // jEdit opens a fold whose first line is split
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>o<Esc>", "a\nb\n  c\n  d\n|\ne\nf [hidden 2 3]"},
+        {"a\n|b\n  c\n  d", "<fold1>o<Esc>", "a\nb\n  c\n  d\n|"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1><C-e><C-y>", "a\n|b\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1>L", "a\nb\n  c\n  d\ne\n|f [hidden 2 3]"},
+        {"|a\nb\n  c\n  d\ne\nf", "<fold1><C-d><C-u>", "|a\nb\n  c\n  d\ne\nf [hidden 2 3]"},
+        {"a\n|b\nc\nd\ne\nf", "<narrow1-2>jj", "a\nb\n|c\nd\ne\nf [hidden 0 3 4 5]"},
+        {"a\nb\n|c\nd\ne\nf", "<narrow1-2>yyP", "a\nb\nc\nc\nd\ne\nf [hidden 0 4 5 6]"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>>>", "a\n\tb\n\t  c\n\t  d\ne\nf", "shift"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>gUU", "a\nB\n  C\n  D\ne\nf", "text"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>VJ", "a\nb c d\ne\nf", "text"},
+        {"a\n|b\n  b\n  b\nb\nb", "<fold1>V<Esc><ex>'<,'>s/b/x/", "a\nx\n  x\n  x\nb\nb", "text"},
+        {"a\n|b\n  c\nd\ne\nf", "<fold1>dd.", "a\n|e\nf"},
+        {"a\nb\n|c\nd\ne\nf", "<narrow1-2>dd", "a\nb\nd\ne\nf", "text"},
+        {"a\nb\n|c\nd\ne\nf", "<narrow1-2>gUU", "a\nb\n|C\nd\ne\nf [hidden 0 3 4 5]"},
+        // blank lines after an indent fold are not part of it
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>o<Esc>kzozf", "a\n|b\n  c\n  d\n\ne\nf [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>jO<Esc>kzozf", "a\n|b\n  c\n  d\n\ne\nf [hidden 2 3]"},
+        {"x\n  |b\n    c\n  e\nf", "<fold1>o<Esc>kzozf", "x\n | b\n    c\n  \n  e\nf [hidden 2]"},
+        {"a\n|b\n  c", "<fold1>o<Esc>ggjzf", "a\n|b\n  c\n [hidden 2]"},
+        {"a\n|b\n  c\n\n\ne", "<fold1>0", "a\n|b\n  c\n\n\ne [hidden 2]"},
+        {"a\n|b\n  c\n\n  d\n\ne", "<fold1>0", "a\n|b\n  c\n\n  d\n\ne [hidden 2 3 4]"},
+        {"a\n|b\n\n  c\ne", "<fold1>0", "a\n|b\n\n  c\ne [hidden 2 3]"},
+        // ... also when an edit changes what follows the blank line
+        {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5Gddggjzf", "a\n|b\n  c\n\ne [hidden 2]"},
+        {"a\n|b\n  c\n\ne", "<fold1>zo3Gyyjpggjzf", "a\n|b\n  c\n\n  c\ne [hidden 2 3 4]"},
+        {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5GddukkggjzfV<Esc>", "a\n|b\n  c\n\n  d\ne [hidden 2 3 4]"},
+        // zc closes the fold the caret is on or in, and leaves the caret on its first line
+        {"a\n|b\n  c\n  d\ne", "<fold1>zozc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojjzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
+        {"a\n|b\n  c\n    d\n  e\nf", "<fold1>zRjjzc", "a\nb\n|  c\n    d\n  e\nf [hidden 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzczo", "a\n|b\n  c\n  d\ne"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzcj", "a\nb\n  c\n  d\n|e [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zojzcdd", "a\n|e"},
+        // Vim fold commands and motions
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zM", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zM", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zMzR", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zm", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zmzm", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zMzr", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zMzrzr", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zc", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n|    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczc", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk", "<folds>zczc", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk [hidden 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zC", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczo", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczO", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>za", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zaza", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zAzA", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>VGzc", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"|a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zj", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"|a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>3zj", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczj", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\n|k", "<folds>zk", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n|  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk", "<folds>zk", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>[z", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>]z", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n|    e\n    f\n  g\nh\ni\n  j\nk", "<folds>2]z", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zczojddzkzc", "a\n|b\n  d\ne [hidden 2]"},
+        // jEdit itself treats indent folds specially when opening to a level
+        {"|a\n    b\n        c\nd", "<fold0><expand2>", "|a\n    b\n        c\nd [hidden 2]"},
     };
 
     public static void start() {
@@ -166,6 +245,8 @@ public class Smoke {
                 }
                 // an expectation without '|' compares the text only (caret placed by jEdit, e.g. undo)
                 boolean ok = c[2].indexOf('|') >= 0 ? result.equals(c[2]) : result.replace("|", "").equals(c[2]);
+                // a fourth element: compare the text only, ignoring caret and fold state
+                if (c.length > 3) ok = result.replace("|", "").replaceAll(" \\[hidden.*", "").equals(c[2]);
                 if (!ok) failed++;
                 report.append(ok ? "PASS " : "FAIL ").append(show(c[0])).append(" ").append(show(c[1]))
                       .append(ok ? "" : " expected <" + show(c[2]) + "> got <" + show(result) + ">").append('\n');
@@ -198,6 +279,8 @@ public class Smoke {
         NvimulatorUtilities.setCommandMode(view);
         int caret = before.indexOf('|');
         String text = before.substring(0, caret) + before.substring(caret + 1);
+        buffer.setFoldHandler(org.gjt.sp.jedit.buffer.FoldHandler.getFoldHandler(
+                keys.startsWith("<fold") ? "indent" : "none"));
         buffer.remove(0, buffer.getLength());
         buffer.insert(0, text);
         ta.setCaretPosition(caret);
@@ -227,7 +310,12 @@ public class Smoke {
         // normal mode never has a selection; a leftover one makes any case fail
         boolean stray = NvimulatorUtilities.getMode(view) == nvimulator.NvimulatorConstants.COMMAND
                 && ta.getSelectionCount() > 0;
-        return now.substring(0, c) + "|" + now.substring(c) + (stray ? " [stray selection]" : "");
+        StringBuilder hidden = new StringBuilder();
+        for (int i = 0; i < buffer.getLineCount(); i++)
+            if (!ta.getDisplayManager().isLineVisible(i)) hidden.append(' ').append(i);
+        ta.getDisplayManager().expandAllFolds(); // also ends narrowing
+        return now.substring(0, c) + "|" + now.substring(c) + (stray ? " [stray selection]" : "")
+                + (hidden.length() > 0 ? " [hidden" + hidden + "]" : "");
     }
 
     /**
@@ -274,6 +362,20 @@ public class Smoke {
         String name = tok.substring(1, tok.length() - 1);
         if (name.equals("menu-undo")) { // menus and toolbars go through invokeAction, not key events
             view.getInputHandler().invokeAction("undo");
+            return;
+        }
+        if (name.equals("folds")) return; // only turns on indent folding, see runCase
+        if (name.startsWith("fold")) {
+            ta.getDisplayManager().collapseFold(Integer.parseInt(name.substring(4)));
+            return;
+        }
+        if (name.startsWith("expand")) {
+            ta.getDisplayManager().expandFolds(Integer.parseInt(name.substring(6)));
+            return;
+        }
+        if (name.startsWith("narrow")) {
+            String[] lines = name.substring(6).split("-");
+            ta.getDisplayManager().narrow(Integer.parseInt(lines[0]), Integer.parseInt(lines[1]));
             return;
         }
         if (name.equals("select")) {
