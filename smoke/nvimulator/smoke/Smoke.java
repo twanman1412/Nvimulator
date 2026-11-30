@@ -176,6 +176,18 @@ public class Smoke {
         {"a\n|b\n  c\nd\ne\nf", "<fold1>dd.", "a\n|e\nf"},
         {"a\nb\n|c\nd\ne\nf", "<narrow1-2>dd", "a\nb\nd\ne\nf", "text"},
         {"a\nb\n|c\nd\ne\nf", "<narrow1-2>gUU", "a\nb\n|C\nd\ne\nf [hidden 0 3 4 5]"},
+        // blank lines after an indent fold are not part of it
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>o<Esc>kzozf", "a\n|b\n  c\n  d\n\ne\nf [hidden 2 3]"},
+        {"a\n|b\n  c\n  d\ne\nf", "<fold1>jO<Esc>kzozf", "a\n|b\n  c\n  d\n\ne\nf [hidden 2 3]"},
+        {"x\n  |b\n    c\n  e\nf", "<fold1>o<Esc>kzozf", "x\n | b\n    c\n  \n  e\nf [hidden 2]"},
+        {"a\n|b\n  c", "<fold1>o<Esc>ggjzf", "a\n|b\n  c\n [hidden 2]"},
+        {"a\n|b\n  c\n\n\ne", "<fold1>0", "a\n|b\n  c\n\n\ne [hidden 2]"},
+        {"a\n|b\n  c\n\n  d\n\ne", "<fold1>0", "a\n|b\n  c\n\n  d\n\ne [hidden 2 3 4]"},
+        {"a\n|b\n\n  c\ne", "<fold1>0", "a\n|b\n\n  c\ne [hidden 2 3]"},
+        // ... also when an edit changes what follows the blank line
+        {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5Gddggjzf", "a\n|b\n  c\n\ne [hidden 2]"},
+        {"a\n|b\n  c\n\ne", "<fold1>zo3Gyyjpggjzf", "a\n|b\n  c\n\n  c\ne [hidden 2 3 4]"},
+        {"a\n|b\n  c\n\n  d\ne", "<fold1>zo5GddukkggjzfV<Esc>", "a\n|b\n  c\n\n  d\ne [hidden 2 3 4]"},
     };
 
     public static void start() {

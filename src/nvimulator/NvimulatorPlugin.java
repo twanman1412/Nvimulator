@@ -23,6 +23,7 @@ import java.util.*;
 import javax.swing.event.*;
 
 import org.gjt.sp.jedit.*;
+import org.gjt.sp.jedit.buffer.FoldHandler;
 import org.gjt.sp.jedit.gui.*;
 import org.gjt.sp.jedit.msg.*;
 import org.gjt.sp.jedit.textarea.*;
@@ -35,6 +36,45 @@ public class NvimulatorPlugin extends EBPlugin {
     public void start() {
         Log.log(Log.DEBUG, this, "Started Plugin");
         initKeyBindings();
+        if (!useIndentFoldHandler("new nvimulator.VimIndentFoldHandler();", getPluginJAR()))
+            useIndentFoldHandler(JEDIT_INDENT_FOLDS, null);
+        for (Buffer buffer : jEdit.getBuffers()) addFoldListener(buffer);
+    }
+
+    @Override
+    public void stop() {
+        // jEdit does not bring back its own handler when a plugin that replaced it is unloaded
+        useIndentFoldHandler(JEDIT_INDENT_FOLDS, null);
+        foldListeners.forEach((buffer, listener) -> buffer.removeBufferListener(listener));
+        foldListeners.clear();
+    }
+
+    private final Map<Buffer, VimIndentFoldHandler.Listener> foldListeners = new HashMap<>();
+
+    private void addFoldListener(Buffer buffer) {
+        foldListeners.computeIfAbsent(buffer, b -> {
+            VimIndentFoldHandler.Listener listener = new VimIndentFoldHandler.Listener();
+            b.addBufferListener(listener);
+            return listener;
+        });
+    }
+
+    private static final String JEDIT_INDENT_FOLDS = "new org.gjt.sp.jedit.buffer.IndentFoldHandler();";
+
+    /**
+     * Replaces the fold handler behind jEdit's "indent" folding mode, also in open buffers.
+     * @return false when the handler could not be created
+     */
+    private static boolean useIndentFoldHandler(String code, PluginJAR jar) {
+        ServiceManager.unregisterService(FoldHandler.class.getName(), "indent");
+        ServiceManager.registerService(FoldHandler.class.getName(), "indent", code, jar);
+        FoldHandler handler = FoldHandler.getFoldHandler("indent");
+        if (handler == null) return false;
+        for (Buffer buffer : jEdit.getBuffers()) {
+            FoldHandler current = buffer.getFoldHandler();
+            if (current != null && current.getName().equals("indent")) buffer.setFoldHandler(handler);
+        }
+        return true;
     }
 
     // public JMenuItem createMenuItems()
@@ -66,6 +106,12 @@ public class NvimulatorPlugin extends EBPlugin {
             BufferUpdate bmsg = (BufferUpdate) msg;
             Buffer buffer = bmsg.getBuffer();
 
+            if (bmsg.getWhat() == BufferUpdate.CLOSED) {
+                VimIndentFoldHandler.Listener listener = foldListeners.remove(buffer);
+                if (listener != null) buffer.removeBufferListener(listener);
+            } else if (bmsg.getWhat() == BufferUpdate.CREATED) {
+                addFoldListener(buffer);
+            }
             if (bmsg.getWhat() == BufferUpdate.LOADED) {
                 int lineCount = buffer.getLineCount();
                 int charCount = buffer.getLength();
