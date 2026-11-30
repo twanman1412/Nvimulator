@@ -120,6 +120,7 @@ public class BindingInputHandler extends InputHandler {
                 buffer.endCompoundEdit();
             }
         }
+        NvimulatorUtilities.dropUndoSelection(view, action);
 
 		Macros.Recorder recorder = view.getMacroRecorder();
 

@@ -133,6 +133,19 @@ public class Smoke {
         {"|abc\nx", "Y3p", "|abc\nabc\nabc\nabc\nx"},
         {"|abc\nx", "yy3p", "|abc\nabc\nabc\nabc\nx"},
         {"|abc", "<C-w>v<C-w>o0", "|abc"},
+        // undo/redo must not bring back the selection jEdit remembers (see runCase)
+        {"a|bcd", "vld", "a|d"},
+        {"a|bcd", "vldu", "abcd"},
+        {"a|bcd", "vldu<C-r>", "ad"},
+        {"a|bcd", "vld<menu-undo>", "abcd"},
+        {"a|bcd", "vld<C-z>", "abcd"},
+        {"|a\nb\nc", "Vjdu", "a\nb\nc"},
+        {"|ab\ncd", "<C-v>jdu", "ab\ncd"},
+        {"a|bcd", "vl~u", "abcd"},
+        {"a|bcd", "vldu0x", "|bcd"},
+        {"a|bcd", "vldu0iX<C-w><Esc>", "|abcd"},
+        // Esc drops a selection made outside the engine (e.g. with the mouse)
+        {"|abcd", "<select><Esc>", "|abcd"},
     };
 
     public static void start() {
@@ -211,7 +224,10 @@ public class Smoke {
         }
         int c = ta.getCaretPosition();
         String now = buffer.getText(0, buffer.getLength());
-        return now.substring(0, c) + "|" + now.substring(c);
+        // normal mode never has a selection; a leftover one makes any case fail
+        boolean stray = NvimulatorUtilities.getMode(view) == nvimulator.NvimulatorConstants.COMMAND
+                && ta.getSelectionCount() > 0;
+        return now.substring(0, c) + "|" + now.substring(c) + (stray ? " [stray selection]" : "");
     }
 
     /**
@@ -256,6 +272,14 @@ public class Smoke {
             return;
         }
         String name = tok.substring(1, tok.length() - 1);
+        if (name.equals("menu-undo")) { // menus and toolbars go through invokeAction, not key events
+            view.getInputHandler().invokeAction("undo");
+            return;
+        }
+        if (name.equals("select")) {
+            ta.setSelection(new org.gjt.sp.jedit.textarea.Selection.Range(1, 3));
+            return;
+        }
         int mods = 0, code;
         if (name.startsWith("C-")) {
             mods = KeyEvent.CTRL_DOWN_MASK;

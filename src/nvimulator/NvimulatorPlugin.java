@@ -140,6 +140,8 @@ public class NvimulatorPlugin extends EBPlugin {
 
     public static void leaveExCommand(View view) {
         getCommandLine(view).endExCommand();
+        // bound to Esc in normal mode: also drop selections made outside the engine (e.g. the mouse)
+        view.getTextArea().selectNone();
     }
 
     public static void enterSearch(View view) {

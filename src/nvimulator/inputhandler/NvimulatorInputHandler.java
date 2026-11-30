@@ -169,6 +169,13 @@ public class NvimulatorInputHandler extends InputHandler {
     }
 
 
+    /** Actions from menus and toolbars; bound keys go through the current mode's handler instead. */
+    @Override
+    public void invokeAction(EditAction action) {
+        super.invokeAction(action);
+        NvimulatorUtilities.dropUndoSelection(view, action);
+    }
+
     @Override
     public boolean handleKey(Key key, boolean global) {
         return true;

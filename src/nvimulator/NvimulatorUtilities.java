@@ -56,6 +56,16 @@ public class NvimulatorUtilities {
         }
     }
 
+    /**
+     * Call after an action ran: jEdit's undo and redo select the text they restored, but normal
+     * mode has no selection, and later commands would act on it as well as on the caret.
+     */
+    public static void dropUndoSelection(View view, EditAction action) {
+        String name = action.getName();
+        if ((name.equals("undo") || name.equals("redo")) && getMode(view) == NvimulatorConstants.COMMAND)
+            view.getTextArea().selectNone();
+    }
+
     public static boolean checkEmulation(View view) {
         return view.getInputHandler() instanceof NvimulatorInputHandler;
     }
