@@ -165,4 +165,117 @@ public class FoldTest {
         view(screen(0, 0).keys("M"), 0, 13);
         view(screen(0, 0).keys("4H"), 0, 12);
     }
+
+    // ---- fold commands: 0 a / 1 b { 2 c / 3 d { 4 e 5 f } 6 g } 7 h / 8 i { 9 j } 10 k
+    private static Fixture nested(int line) {
+        return lines(11).levels(0, 0, 1, 1, 2, 2, 1, 0, 0, 1, 0).caretLine(line);
+    }
+
+    /** Runs keys and expects the visible lines and, marked with *, the caret line. */
+    private static void shows(int line, String keys, String visible) {
+        Fixture f = nested(line).keys(keys);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 11; i++)
+            if (f.editor().lineVisible(i)) sb.append(i == f.caretLine() ? "*" : "").append(i).append(' ');
+        String got = sb.toString().trim();
+        if (!got.equals(visible)) throw new AssertionError(line + " " + keys + ": expected <" + visible + "> but was <" + got + ">");
+        assertTrue(line + " " + keys + ": caret opened a fold", f.foldsOpened() == 0);
+    }
+
+    public static void testClose() {
+        shows(1, "zc", "0 *1 7 8 9 10");
+        shows(2, "zc", "0 *1 7 8 9 10");
+        shows(3, "zc", "0 1 2 *3 6 7 8 9 10");
+        shows(5, "zc", "0 1 2 *3 6 7 8 9 10");
+        shows(5, "zczc", "0 *1 7 8 9 10");
+        shows(5, "2zc", "0 *1 7 8 9 10");
+        shows(1, "zczc", "0 *1 7 8 9 10");
+        // the fold above a closed one is not touched
+        shows(8, "zczc", "0 1 2 3 4 5 6 7 *8 10");
+        shows(5, "zC", "0 *1 7 8 9 10");
+        eq(1, nested(0).keys("zc").beeps());
+        eq(1, nested(7).keys("zC").beeps());
+    }
+
+    public static void testOpen() {
+        shows(1, "zczo", "0 *1 2 3 6 7 8 9 10");
+        shows(1, "zczojjzo", "0 1 2 *3 4 5 6 7 8 9 10");
+        shows(1, "zczO", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(3, "zckzO", "0 1 *2 3 4 5 6 7 8 9 10");
+        shows(5, "zo", "0 1 2 3 4 *5 6 7 8 9 10");
+        eq(1, nested(0).keys("zo").beeps());
+        eq(1, nested(0).keys("zO").beeps());
+    }
+
+    public static void testToggle() {
+        shows(5, "za", "0 1 2 *3 6 7 8 9 10");
+        shows(5, "zaza", "0 1 2 *3 4 5 6 7 8 9 10");
+        shows(1, "zaza", "0 *1 2 3 6 7 8 9 10");
+        shows(5, "zA", "0 *1 7 8 9 10");
+        shows(5, "zAzA", "0 *1 2 3 4 5 6 7 8 9 10");
+    }
+
+    public static void testAllFolds() {
+        shows(5, "zM", "0 *1 7 8 10");
+        shows(5, "zMzR", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(5, "zm", "0 1 2 *3 6 7 8 9 10");
+        shows(5, "zmzm", "0 *1 7 8 10");
+        shows(5, "2zm", "0 *1 7 8 10");
+        shows(5, "zmzmzm", "0 *1 7 8 10");
+        shows(5, "zMzr", "0 *1 2 3 6 7 8 9 10");
+        shows(5, "zMzrzr", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(5, "zM2zr", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(5, "zr", "0 1 2 3 4 *5 6 7 8 9 10");
+    }
+
+    public static void testFoldCommandsInVisualMode() {
+        shows(1, "VGzc", "0 *1 7 8 10");
+        shows(1, "zMVGzo", "0 *1 2 3 6 7 8 9 10");
+        shows(1, "zMVGzO", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(4, "VjzC", "0 *1 7 8 9 10");
+        eq(Mode.NORMAL, nested(1).keys("VGzc").mode());
+        eq(Mode.VISUAL_LINE, nested(1).keys("VzM").mode());
+    }
+
+    public static void testNextFold() {
+        shows(0, "zj", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(1, "zj", "0 1 2 *3 4 5 6 7 8 9 10");
+        shows(0, "3zj", "0 1 2 3 4 5 6 7 *8 9 10");
+        shows(1, "zczj", "0 1 7 *8 9 10");
+        eq(1, nested(8).keys("zj").beeps());
+    }
+
+    public static void testPreviousFold() {
+        shows(10, "zk", "0 1 2 3 4 5 6 7 8 *9 10");
+        shows(10, "2zk", "0 1 2 3 4 5 *6 7 8 9 10");
+        shows(6, "zk", "0 1 2 3 4 *5 6 7 8 9 10");
+        shows(8, "zczk", "0 1 2 3 4 5 *6 7 8 10");
+        shows(1, "zcjjzk", "0 *1 7 8 9 10");
+        eq(1, nested(3).keys("zk").beeps());
+    }
+
+    public static void testFoldStartAndEnd() {
+        shows(5, "[z", "0 1 2 *3 4 5 6 7 8 9 10");
+        shows(5, "[z[z", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(5, "2[z", "0 *1 2 3 4 5 6 7 8 9 10");
+        shows(4, "]z", "0 1 2 3 4 *5 6 7 8 9 10");
+        shows(4, "]z]z", "0 1 2 3 4 5 *6 7 8 9 10");
+        shows(1, "]z", "0 1 2 3 4 5 *6 7 8 9 10");
+        shows(3, "]z", "0 1 2 3 4 *5 6 7 8 9 10");
+        eq(1, nested(0).keys("[z").beeps());
+        eq(1, nested(1).keys("[z").beeps());
+        eq(1, nested(6).keys("]z").beeps());
+        eq(1, nested(0).keys("]z").beeps());
+    }
+
+    public static void testFoldMotionsWithOperators() {
+        eq(9, nested(0).keys("dzj").editor().lineCount());
+        eq("l0\nl1\n", nested(0).keys("yzj").register());
+        eq("l9\nl10\n", nested(10).keys("yzk").register());
+        eq("l3\nl4\n", nested(5).keys("y[z").register());
+        eq("l3\nl4\nl5", nested(3).keys("V]z").selectedText().trim());
+        Fixture f = nested(0).keys("dzq");
+        eq(1, f.beeps());
+        eq(11, f.editor().lineCount());
+    }
 }

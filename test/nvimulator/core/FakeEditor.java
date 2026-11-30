@@ -71,6 +71,46 @@ public class FakeEditor implements Editor {
         return end;
     }
 
+    int[] levels = {};
+
+    @Override public int foldLevel(int line) { return line < levels.length ? levels[line] : 0; }
+
+    private int levelEnd(int header) {
+        int end = header;
+        while (end + 1 < lineCount() && foldLevel(end + 1) > foldLevel(header)) end++;
+        return end;
+    }
+
+    private void closeHeaders(int from, int to, int level) {
+        for (int i = from; i <= to; i++)
+            if (foldLevel(i) == level && levelEnd(i) > i) folds.add(new int[] {i, levelEnd(i)});
+    }
+
+    @Override public void closeFold(int header) {
+        folds.add(new int[] {header, levelEnd(header)});
+        hideCaret();
+    }
+
+    /** Like jEdit, which does not remember which nested folds were open. */
+    @Override public void openFold(int header, boolean fully) {
+        int end = levelEnd(header);
+        folds.removeIf(f -> f[0] >= header && f[1] <= end);
+        if (!fully) closeHeaders(header + 1, end, foldLevel(header + 1));
+    }
+
+    @Override public void closeAllFolds() {
+        folds.clear();
+        closeHeaders(0, lineCount() - 1, 0);
+        hideCaret();
+    }
+
+    @Override public void openAllFolds() { folds.clear(); }
+
+    private void hideCaret() {
+        int line = lineOfOffset(caret);
+        if (foldStart(line) != line) caret = lineStart(foldStart(line));
+    }
+
     // --- Editor
     @Override public int caret() { return caret; }
 

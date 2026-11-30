@@ -32,6 +32,13 @@ public interface Editor extends TextModel {
     /** False for read-only buffers: text-changing commands beep instead. */
     boolean editable();
 
+    /** Closes the open fold starting at a visible line. */
+    void closeFold(int header);
+    /** Opens the fold starting at a visible line; folds nested in it stay closed unless fully. */
+    void openFold(int header, boolean fully);
+    void closeAllFolds();
+    void openAllFolds();
+
     int firstVisibleLine();
     int visibleLineCount();
     void setFirstVisibleLine(int line);

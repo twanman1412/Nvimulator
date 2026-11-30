@@ -26,7 +26,8 @@ Normal and visual mode keys are handled by a Vim-style command engine:
 | Search | `/ ? n N`, `* # g* g#` |
 | Undo | `u C-r` |
 | Ex | `:w :wa :q :q! :qa :qa! :wq :wq! :wqa :wqa! :x :e! :bn :bp :reg :N :noh`, `:[range]s/pat/rep/[giI]` with `% . $ N +N -N a,b` and `'<,'>` ranges (press `:` in visual mode) |
-| Windows / folds | `C-w s v w o`, `zc zf` (close), `zo` (open), `zm zr` (close / open all) |
+| Windows | `C-w s v w o` |
+| Folds | `zo zO` (open), `zc zC zf` (close), `za zA` (toggle), `zM zR` (close / open all), `zm zr` (one level), motions `zj zk [z ]z` |
 
 A closed fold counts as one line for `j`/`k`, counts, scrolling, `G`, `o`, linewise operators (`dd`, `yy`, `>>`, …),
 `V` and linewise `p`. Characterwise commands such as `x` only touch its first line.

@@ -192,10 +192,39 @@ public class Smoke {
         {"a\n|b\n  c\n  d\ne", "<fold1>zozc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
         {"a\n|b\n  c\n  d\ne", "<fold1>zojzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
         {"a\n|b\n  c\n  d\ne", "<fold1>zojjzc", "a\n|b\n  c\n  d\ne [hidden 2 3]"},
-        {"a\n|b\n  c\n    d\n  e\nf", "<fold1>zrjjzc", "a\nb\n|  c\n    d\n  e\nf [hidden 3]"},
+        {"a\n|b\n  c\n    d\n  e\nf", "<fold1>zRjjzc", "a\nb\n|  c\n    d\n  e\nf [hidden 3]"},
         {"a\n|b\n  c\n  d\ne", "<fold1>zojzczo", "a\n|b\n  c\n  d\ne"},
         {"a\n|b\n  c\n  d\ne", "<fold1>zojzcj", "a\nb\n  c\n  d\n|e [hidden 2 3]"},
         {"a\n|b\n  c\n  d\ne", "<fold1>zojzcdd", "a\n|e"},
+        // Vim fold commands and motions
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zM", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zM", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zMzR", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zm", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zmzm", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zMzr", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zMzrzr", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zc", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n|    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczc", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk", "<folds>zczc", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk [hidden 9]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zC", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczo", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczO", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>za", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 4 5]"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zaza", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>zAzA", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>VGzc", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk [hidden 2 3 4 5 6 9]"},
+        {"|a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zj", "a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"|a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>3zj", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>zczj", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk [hidden 2 3 4 5 6]"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\n|k", "<folds>zk", "a\nb\n  c\n  d\n    e\n    f\n  g\nh\ni\n|  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n    f\n  g\nh\n|i\n  j\nk", "<folds>zk", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n    e\n|    f\n  g\nh\ni\n  j\nk", "<folds>[z", "a\nb\n  c\n|  d\n    e\n    f\n  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\n    e\n    f\n  g\nh\ni\n  j\nk", "<folds>]z", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\nb\n  c\n  d\n|    e\n    f\n  g\nh\ni\n  j\nk", "<folds>2]z", "a\nb\n  c\n  d\n    e\n    f\n|  g\nh\ni\n  j\nk"},
+        {"a\n|b\n  c\n  d\ne", "<fold1>zczojddzkzc", "a\n|b\n  d\ne [hidden 2]"},
+        // jEdit itself treats indent folds specially when opening to a level
+        {"|a\n    b\n        c\nd", "<fold0><expand2>", "|a\n    b\n        c\nd [hidden 2]"},
     };
 
     public static void start() {
@@ -335,8 +364,13 @@ public class Smoke {
             view.getInputHandler().invokeAction("undo");
             return;
         }
+        if (name.equals("folds")) return; // only turns on indent folding, see runCase
         if (name.startsWith("fold")) {
             ta.getDisplayManager().collapseFold(Integer.parseInt(name.substring(4)));
+            return;
+        }
+        if (name.startsWith("expand")) {
+            ta.getDisplayManager().expandFolds(Integer.parseInt(name.substring(6)));
             return;
         }
         if (name.startsWith("narrow")) {

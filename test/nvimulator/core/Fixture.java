@@ -30,6 +30,7 @@ public class Fixture {
 
     /** Closes a fold over lines first..last. */
     public Fixture fold(int first, int last) { ed.folds.add(new int[] {first, last}); return this; }
+    public Fixture levels(int... levels) { ed.levels = levels; return this; }
     public int foldsOpened() { return ed.foldsOpened; }
 
     public FakeEditor editor() { return ed; }

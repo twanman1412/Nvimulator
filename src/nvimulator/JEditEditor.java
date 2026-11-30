@@ -51,6 +51,26 @@ public class JEditEditor implements Editor {
     @Override public int nextVisibleLine(int line) { return display().getNextVisibleLine(line); }
     @Override public int prevVisibleLine(int line) { return display().getPrevVisibleLine(line); }
 
+    @Override public boolean lineVisible(int line) { return display().isLineVisible(line); }
+    @Override public int foldLevel(int line) { return buf().getFoldLevel(line); }
+
+    @Override public void closeFold(int header) {
+        // jEdit takes a closed header to mean the line above it, another fold
+        if (lineVisible(header + 1)) display().collapseFold(header);
+    }
+
+    @Override public void openFold(int header, boolean fully) { display().expandFold(header, fully); }
+
+    @Override public void closeAllFolds() {
+        display().expandFolds(1);
+        ta().scrollToCaret(false);
+    }
+
+    @Override public void openAllFolds() {
+        display().expandAllFolds();
+        ta().scrollToCaret(false);
+    }
+
     @Override public int foldStart(int line) {
         if (display().isLineVisible(line)) return line;
         int header = display().getPrevVisibleLine(line);

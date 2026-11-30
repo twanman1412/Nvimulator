@@ -21,6 +21,10 @@ public interface TextModel {
     /** Last line of the closed fold containing line, or line itself. */
     default int foldEnd(int line) { return line; }
 
+    /** Nesting level of a line's text; a line followed by a deeper one starts a fold. */
+    default int foldLevel(int line) { return 0; }
+    default boolean lineVisible(int line) { return foldStart(line) == line; }
+
     /** The next line that is not hidden, or -1. */
     default int nextVisibleLine(int line) {
         int next = foldEnd(line) + 1;

@@ -5,7 +5,7 @@ import java.util.List;
 import javax.swing.text.Segment;
 
 import org.gjt.sp.jedit.buffer.BufferAdapter;
-import org.gjt.sp.jedit.buffer.FoldHandler;
+import org.gjt.sp.jedit.buffer.IndentFoldHandler;
 import org.gjt.sp.jedit.buffer.JEditBuffer;
 
 /**
@@ -13,12 +13,9 @@ import org.gjt.sp.jedit.buffer.JEditBuffer;
  * blank lines after a fold inside it, so a line opened below a closed fold vanished the next time
  * the fold was closed. Here a blank line has the level of the next non-blank line: blank lines
  * within a fold or right after its first line belong to it, blank lines after it do not.
+ * A subclass because jEdit checks for IndentFoldHandler when opening folds to a level.
  */
-public class VimIndentFoldHandler extends FoldHandler {
-    public VimIndentFoldHandler() {
-        super("indent");
-    }
-
+public class VimIndentFoldHandler extends IndentFoldHandler {
     @Override
     public int getFoldLevel(JEditBuffer buffer, int line, Segment seg) {
         int tabSize = buffer.getTabSize();
