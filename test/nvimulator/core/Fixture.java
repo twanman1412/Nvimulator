@@ -28,6 +28,10 @@ public class Fixture {
     public Fixture viewport(int firstLine, int height) { ed.firstVisible = firstLine; ed.height = height; return this; }
     public Fixture caretLine(int line) { ed.setCaret(ed.lineStart(line)); return this; }
 
+    /** Closes a fold over lines first..last. */
+    public Fixture fold(int first, int last) { ed.folds.add(new int[] {first, last}); return this; }
+    public int foldsOpened() { return ed.foldsOpened; }
+
     public FakeEditor editor() { return ed; }
     public Engine engine() { return engine; }
     public Engine.Result lastResult() { return lastResult; }

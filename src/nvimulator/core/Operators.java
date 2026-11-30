@@ -12,7 +12,9 @@ public final class Operators {
     public static boolean apply(Editor ed, Operator op, Range r, CharClass cc) {
         if (r.type() == MotionType.LINEWISE || op == Operator.SHIFT_LEFT || op == Operator.SHIFT_RIGHT
                 || op == Operator.REINDENT)
-            return applyLinewise(ed, op, ed.lineOfOffset(r.start()), ed.lineOfOffset(r.end()));
+            // closed folds are included as a whole
+            return applyLinewise(ed, op, ed.foldStart(ed.lineOfOffset(r.start())),
+                    Motions.foldEnd(ed, ed.lineOfOffset(r.end())));
         int start = r.start();
         int end = r.type() == MotionType.INCLUSIVE ? inclusiveEnd(ed, r.end()) : r.end();
         return applyCharwise(ed, op, start, Math.max(start, end));

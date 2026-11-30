@@ -82,25 +82,46 @@ public final class Motions {
         return firstNonBlank(t, lineOf(t, caret));
     }
 
+    /**
+     * The line {@code count} visible lines below (above when negative): a closed fold is one line.
+     * Stops at the first visible line, and going down at the last one not after {@code limit}.
+     */
+    static int stepLines(TextModel t, int line, int count, int limit) {
+        for (; count > 0; count--) {
+            int next = t.nextVisibleLine(line);
+            if (next < 0 || next > limit) break;
+            line = next;
+        }
+        for (; count < 0; count++) {
+            int prev = t.prevVisibleLine(line);
+            if (prev < 0) break;
+            line = prev;
+        }
+        return line;
+    }
+
+    /** Like {@link TextModel#foldEnd}, without the phantom line after a final newline. */
+    static int foldEnd(TextModel t, int line) {
+        return Math.max(line, Math.min(t.foldEnd(line), lastLine(t)));
+    }
+
     /** Line {@code count} lines below the caret line, clamped; -1 when already on the last line. */
     private static int lineBelow(TextModel t, int caret, int count) {
-        int cur = lineOf(t, caret), last = lastLine(t);
-        if (cur >= last) return -1;
-        return (int) Math.min((long) cur + count, last);
+        int cur = lineOf(t, caret);
+        int line = stepLines(t, cur, count, lastLine(t));
+        return line == cur ? -1 : line;
     }
 
     /** Line {@code count} lines above the caret line, clamped; -1 when already on the first line. */
     private static int lineAbove(TextModel t, int caret, int count) {
         int cur = lineOf(t, caret);
-        if (cur <= 0) return -1;
-        return (int) Math.max((long) cur - count, 0);
+        int line = stepLines(t, cur, -count, cur);
+        return line == cur ? -1 : line;
     }
 
     /** {@code $}: last char of the line count-1 lines down (clamped to the last line). */
     public static int lineEnd(TextModel t, int caret, int count) {
-        int cur = lineOf(t, caret);
-        int line = (int) Math.min((long) cur + count - 1, Math.max(cur, lastLine(t)));
-        return lastChar(t, line);
+        return lastChar(t, stepLines(t, lineOf(t, caret), count - 1, lastLine(t)));
     }
 
     // ---- vertical
@@ -129,9 +150,7 @@ public final class Motions {
 
     /** {@code _}: first non-blank count-1 lines down (clamped). */
     public static int underscore(TextModel t, int caret, int count) {
-        int cur = lineOf(t, caret);
-        int line = (int) Math.min((long) cur + count - 1, Math.max(cur, lastLine(t)));
-        return firstNonBlank(t, line);
+        return firstNonBlank(t, stepLines(t, lineOf(t, caret), count - 1, lastLine(t)));
     }
 
     // ---- words
@@ -340,6 +359,6 @@ public final class Motions {
     /** {@code gg}/{@code G}: line {@code line1} (1-based), clamped, first non-blank. */
     public static int goToLine(TextModel t, int line1) {
         int line = Math.max(0, Math.min(line1 - 1, lastLine(t)));
-        return firstNonBlank(t, line);
+        return firstNonBlank(t, t.foldStart(line));
     }
 }

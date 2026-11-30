@@ -288,7 +288,8 @@ public class NvimulatorUtilities {
         if (s.endsWith("\n") || s.endsWith("\r")) {
             int caretLine = textArea.getCaretLine();
             if (after)
-                caretPos = textArea.getLineEndOffset(caretLine);
+                // below a closed fold, not inside it
+                caretPos = textArea.getLineEndOffset(new JEditEditor(textArea.getView()).foldEnd(caretLine));
             else
                 caretPos = textArea.getLineStartOffset(caretLine);
         } else

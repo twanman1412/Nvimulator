@@ -262,7 +262,9 @@ public final class Engine {
         int len = ed.length();
         int a = Math.min(Math.min(lastVisual.anchor, lastVisual.caret), len);
         int b = Math.min(Math.max(lastVisual.anchor, lastVisual.caret), len);
-        return new int[] {ed.lineOfOffset(a), ed.lineOfOffset(b)};
+        int first = ed.lineOfOffset(a), last = ed.lineOfOffset(b);
+        if (lastVisual.mode != Mode.VISUAL_LINE) return new int[] {first, last};
+        return new int[] {ed.foldStart(first), Motions.foldEnd(ed, last)};
     }
 
     // ------------------------------------------------------------------ parsing
@@ -505,8 +507,8 @@ public final class Engine {
         int caret = ed.caret();
         if (c.doubled) {
             int first = ed.lineOfOffset(caret);
-            long last = Math.max(first, Math.min((long) first + c.count() - 1, Motions.lastLine(ed)));
-            return new Range(ed.lineStart(first), ed.lineStart((int) last), MotionType.LINEWISE);
+            int last = Motions.stepLines(ed, first, c.count() - 1, Motions.lastLine(ed));
+            return new Range(ed.lineStart(first), ed.lineStart(last), MotionType.LINEWISE);
         }
         Ctx x = ctx(c, true);
         if (c.objectKey != null) return textObjects.get(c.objectKey).select(x);
@@ -862,7 +864,10 @@ public final class Engine {
 
     private void visualJoin(boolean spaces) {
         int caret = ed.caret();
-        int first = ed.lineOfOffset(Math.min(anchor, caret)), last = ed.lineOfOffset(Math.max(anchor, caret));
+        int lineA = ed.lineOfOffset(Math.min(anchor, caret)), lineB = ed.lineOfOffset(Math.max(anchor, caret));
+        boolean linewise = ed.mode() == Mode.VISUAL_LINE;
+        int first = linewise ? ed.foldStart(lineA) : lineA;
+        int last = linewise ? Motions.foldEnd(ed, lineB) : lineB;
         lastVisual = new Visual(anchor, caret, ed.mode());
         ed.setMode(Mode.NORMAL);
         anchor = -1;
@@ -940,11 +945,11 @@ public final class Engine {
     private void zCommand(String key, char where, boolean toFirstNonBlank) {
         commands.put(key, new CommandSpec(false, c -> {
             if (c.hasCount()) {
-                int line = Math.min(c.count(), ed.lineCount()) - 1;
+                int line = ed.foldStart(Math.min(c.count(), ed.lineCount()) - 1);
                 ed.setCaret(Motions.atColumn(ed, line, desiredCol));
             }
             int line = caretLine();
-            ed.setFirstVisibleLine(Scrolling.position(ed.visibleLineCount(), line, where));
+            ed.setFirstVisibleLine(Scrolling.position(ed, ed.visibleLineCount(), line, where));
             if (toFirstNonBlank) {
                 ed.setCaret(Motions.firstNonBlank(ed, line));
                 desiredCol = Motions.column(ed, ed.caret());
@@ -957,13 +962,13 @@ public final class Engine {
             if (c.hasCount()) scrollAmount = c.count();
             return scrollAmount > 0 ? scrollAmount : Math.max(1, ed.visibleLineCount() / 2);
         };
-        scrollCommand("<C-d>", c -> Scrolling.halfPage(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-d>", c -> Scrolling.halfPage(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), amount.apply(c), true));
-        scrollCommand("<C-u>", c -> Scrolling.halfPage(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-u>", c -> Scrolling.halfPage(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), amount.apply(c), false));
-        scrollCommand("<C-e>", c -> Scrolling.lines(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-e>", c -> Scrolling.lines(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), c.count(), true));
-        scrollCommand("<C-y>", c -> Scrolling.lines(Motions.lastLine(ed) + 1, ed.visibleLineCount(),
+        scrollCommand("<C-y>", c -> Scrolling.lines(ed, ed.visibleLineCount(),
                 ed.firstVisibleLine(), caretLine(), c.count(), false));
         zCommand("zz", 'z', false);
         zCommand("z.", 'z', true);
@@ -973,7 +978,7 @@ public final class Engine {
         zCommand("z-", 'b', true);
         for (char which : new char[] {'H', 'M', 'L'}) {
             motion(String.valueOf(which), MotionType.LINEWISE, c -> Motions.firstNonBlank(c.ed,
-                    Scrolling.screenLine(c.ed.lineCount(), c.ed.visibleLineCount(), c.ed.firstVisibleLine(),
+                    Scrolling.screenLine(c.ed, c.ed.visibleLineCount(), c.ed.firstVisibleLine(),
                             c.count, which)));
         }
     }
@@ -984,6 +989,17 @@ public final class Engine {
     private void enterInsert(int caret) {
         ed.setMode(Mode.INSERT);
         ed.setCaret(caret);
+    }
+
+    private void openAbove(int line, String indent) {
+        int s = ed.lineStart(line);
+        ed.beginEdit();
+        try {
+            ed.replace(s, s, indent + "\n");
+        } finally {
+            ed.endEdit();
+        }
+        enterInsert(s + indent.length());
     }
 
     private void registerInsertCommands() {
@@ -1002,7 +1018,13 @@ public final class Engine {
         commands.put("o", new CommandSpec(false, c -> {
             int line = caretLine();
             String indent = Operators.leadingWhitespace(ed, line);
-            int e = ed.lineEnd(line);
+            int last = Motions.foldEnd(ed, line);
+            if (last > line && last + 1 < ed.lineCount()) {
+                // below a closed fold: open the line above the next one, so the fold stays closed
+                openAbove(last + 1, indent);
+                return;
+            }
+            int e = ed.lineEnd(last);
             ed.beginEdit();
             try {
                 ed.replace(e, e, "\n" + indent);
@@ -1013,15 +1035,7 @@ public final class Engine {
         }));
         commands.put("O", new CommandSpec(false, c -> {
             int line = caretLine();
-            String indent = Operators.leadingWhitespace(ed, line);
-            int s = ed.lineStart(line);
-            ed.beginEdit();
-            try {
-                ed.replace(s, s, indent + "\n");
-            } finally {
-                ed.endEdit();
-            }
-            enterInsert(s + indent.length());
+            openAbove(line, Operators.leadingWhitespace(ed, line));
         }));
         commands.put(".", new CommandSpec(false, c -> {
             if (lastChange == null) {

@@ -55,6 +55,22 @@ public class FakeEditor implements Editor {
         return i < 0 ? text.length() : i;
     }
 
+    // --- closed folds {first, last}; dropped when the text changes
+    final java.util.List<int[]> folds = new java.util.ArrayList<>();
+    int foldsOpened;
+
+    @Override public int foldStart(int line) {
+        int start = line;
+        for (int[] f : folds) if (f[0] <= line && line <= f[1]) start = Math.min(start, f[0]);
+        return start;
+    }
+
+    @Override public int foldEnd(int line) {
+        int end = line;
+        for (int[] f : folds) if (f[0] <= line && line <= f[1]) end = Math.max(end, f[1]);
+        return end;
+    }
+
     // --- Editor
     @Override public int caret() { return caret; }
 
@@ -65,8 +81,15 @@ public class FakeEditor implements Editor {
         if (mode == Mode.NORMAL) offset = Motions.clampNormal(this, offset);
         caret = offset;
         int line = lineOfOffset(offset);
-        if (line < firstVisible) firstVisible = line;
-        else if (line > firstVisible + height - 1) firstVisible = line - height + 1;
+        // like jEdit: a caret on a hidden line opens the fold
+        if (foldStart(line) != line && folds.removeIf(f -> f[0] < line && line <= f[1])) foldsOpened++;
+        if (line < firstVisible) {
+            firstVisible = line;
+            return;
+        }
+        int top = line;
+        for (int i = 1; i < height && top > 0; i++) top = prevVisibleLine(top);
+        if (top > firstVisible) firstVisible = top;
     }
 
     @Override public Mode mode() { return mode; }
@@ -84,7 +107,7 @@ public class FakeEditor implements Editor {
     }
 
     @Override public String text(int start, int end) { return text.substring(start, end); }
-    @Override public void replace(int start, int end, String s) { text.replace(start, end, s); }
+    @Override public void replace(int start, int end, String s) { folds.clear(); text.replace(start, end, s); }
     @Override public void yank(String s, boolean linewise) { register = s; registerLinewise = linewise; }
 
     @Override public void shiftLines(int firstLine, int lastLine, int direction) {
@@ -136,7 +159,7 @@ public class FakeEditor implements Editor {
         if (selMode == null) return null;
         int a = Math.min(selAnchor, selCaret), b = Math.max(selAnchor, selCaret);
         if (selMode == Mode.VISUAL_LINE) {
-            int s = lineStart(lineOfOffset(a)), e = lineEnd(lineOfOffset(b));
+            int s = lineStart(foldStart(lineOfOffset(a))), e = lineEnd(foldEnd(lineOfOffset(b)));
             return text.substring(s, Math.min(e + 1, text.length()));
         }
         return text.substring(a, Math.min(b + 1, text.length()));

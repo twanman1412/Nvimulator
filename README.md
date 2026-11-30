@@ -28,6 +28,9 @@ Normal and visual mode keys are handled by a Vim-style command engine:
 | Ex | `:w :wa :q :q! :qa :qa! :wq :wq! :wqa :wqa! :x :e! :bn :bp :reg :N :noh`, `:[range]s/pat/rep/[giI]` with `% . $ N +N -N a,b` and `'<,'>` ranges (press `:` in visual mode) |
 | Windows / folds | `C-w s v w o`, `zf zm zo zr` |
 
+A closed fold counts as one line for `j`/`k`, counts, scrolling, `G`, `o`, linewise operators (`dd`, `yy`, `>>`, …),
+`V` and linewise `p`. Characterwise commands such as `x` only touch its first line.
+
 `:s` patterns use Vim regex syntax: `\(` `\)` groups, `\|` alternation, `\+` `\?` `\=` `\{n,m}`,
 `\<` `\>` word boundaries and `\v` very-magic mode; replacements support `&`, `\1`–`\9` and `\r`.
 
