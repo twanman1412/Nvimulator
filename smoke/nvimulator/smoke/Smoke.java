@@ -251,7 +251,7 @@ public class Smoke {
                 report.append(ok ? "PASS " : "FAIL ").append(show(c[0])).append(" ").append(show(c[1]))
                       .append(ok ? "" : " expected <" + show(c[2]) + "> got <" + show(result) + ">").append('\n');
             }
-            int total = CASES.length + 1;
+            int total = CASES.length + 2;
             String redraw;
             try {
                 redraw = insertEditRedrawsImmediately(view);
@@ -261,6 +261,16 @@ public class Smoke {
             if (redraw != null) failed++;
             report.append(redraw == null ? "PASS " : "FAIL ").append("insert-mode edits redraw immediately")
                   .append(redraw == null ? "" : ": " + redraw).append('\n');
+            String switched;
+            try {
+                switched = bufferSwitchInInsertLeavesNoEditOpen(view);
+            } catch (Throwable ex) {
+                switched = "threw " + ex;
+            }
+            if (switched != null) failed++;
+            report.append(switched == null ? "PASS " : "FAIL ")
+                  .append("a buffer switch in insert mode leaves no compound edit open")
+                  .append(switched == null ? "" : ": " + switched).append('\n');
             report.append(total - failed).append(" passed, ").append(failed).append(" failed\n");
             try (FileWriter w = new FileWriter(out)) {
                 w.write(report.toString());
@@ -343,6 +353,39 @@ public class Smoke {
             return null;
         } finally {
             send(view, ta, "<Esc>");
+        }
+    }
+
+    /**
+     * Opening another buffer while an insert keeps its compound edit open: jEdit moves the open
+     * compound edit to the new buffer. Leaving insert mode must close it there, or that buffer
+     * (and any buffer the edit pane shows after it, e.g. after :q!) defers caret updates forever.
+     * Returns null on success, else what went wrong.
+     */
+    static String bufferSwitchInInsertLeavesNoEditOpen(View view) {
+        Buffer first = view.getBuffer();
+        NvimulatorUtilities.setCommandMode(view);
+        send(view, view.getTextArea(), "i");
+        if (!first.insideCompoundEdit()) return "no compound edit open (test premise)";
+        Buffer other = jEdit.newFile(view);
+        try {
+            if (view.getBuffer() != other) return "new buffer not shown (test premise)";
+            send(view, view.getTextArea(), "x");
+            send(view, view.getTextArea(), "<Esc>");
+            if (other.insideCompoundEdit()) return "new buffer still inside a compound edit after Esc";
+            if (first.insideCompoundEdit()) return "first buffer still inside a compound edit after Esc";
+            other.setDirty(false);
+            jEdit._closeBuffer(view, other, true); // what :q! runs
+            if (view.getBuffer() != first) return "first buffer not shown after closing (test premise)";
+            if (first.insideCompoundEdit()) return "first buffer inside a compound edit after :q!";
+            return null;
+        } finally {
+            if (!other.isClosed()) {
+                other.setDirty(false);
+                jEdit._closeBuffer(view, other, true);
+            }
+            while (first.insideCompoundEdit()) first.endCompoundEdit();
+            NvimulatorUtilities.setCommandMode(view);
         }
     }
 

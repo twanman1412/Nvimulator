@@ -230,9 +230,16 @@ public class JEditEditor implements Editor {
         openEdits.push(b);
     }
 
+    /**
+     * When the text area switches buffers, jEdit moves an open compound edit to the new buffer
+     * (TextArea.setBuffer). Closing it on the old buffer would leave the new one inside a compound
+     * edit for good, and jEdit then defers every caret update in it. The old buffer still holds the
+     * edit only if the switch went around this text area, e.g. focus moved to another split pane.
+     */
     @Override public void endEdit() {
         JEditBuffer b = openEdits.isEmpty() ? buf() : openEdits.pop();
-        b.endCompoundEdit();
+        if (!b.insideCompoundEdit()) b = buf();
+        if (b.insideCompoundEdit()) b.endCompoundEdit();
     }
     @Override public void beep() { NvimulatorUtilities.beep(view); }
 
